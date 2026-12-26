@@ -1,51 +1,48 @@
 # bhop-tools-etc
 
-Small tools for CS:S servers. The [example scripts](example%20scripts) use the public API of [offsets.bhop.tools](https://offsets.bhop.tools).
+Examples that keep the SourceMod gamedata of a CS:S server up to date with [offsets.bhop.tools](https://offsets.bhop.tools). Use one of them.
 
-| File | What it does |
+| File | What it is |
 |---|---|
-| `update_gamedata.sh`, `update_gamedata.py` | Update all SourceMod gamedata after a game update. Both do the same: the first needs `curl`, `jq` and `awk`, the second only Python 3 |
-| `undo_gamedata.sh` | Puts back the files from before the last update |
-| `lookup.sh` | Shows one offset or signature on every platform |
-| `make_gamedata.sh` | Writes a new gamedata file for the functions you name |
-| `metamod/` | Metamod:Source plugin that runs the updater when the server starts |
+| `examples/autoupdater.so` | Metamod:Source plugin. Needs nothing else. `autoupdater.x64.so` is for 64-bit servers |
+| `examples/update_gamedata.py` | The same as a script. Needs Python 3 |
+| `examples/update_gamedata.sh` | The same again. Needs `curl`, `jq` and `awk` |
 
-## Update gamedata
+## Plugin (Linux)
 
-Run it once while everything works, so it knows which build your values are right for:
+Install it while your gamedata works:
 
-    sh update_gamedata.sh /path/to/server --from now
+1. Copy both `.so` files to `cstrike/addons/`.
+2. Add this line to `cstrike/addons/metamod/metaplugins.ini`:
+
+       addons/autoupdater
+
+Do not use a `.vdf` file instead: plugins in `metaplugins.ini` load before SourceMod, so it reads the new gamedata at once.
+
+On the first start it only remembers the installed build. When the game was updated, it updates all gamedata at the next start. If the new data is not published yet, it tries again at every map start and then asks for a restart.
+
+Tested with Metamod 1.12 and SourceMod 1.12, 32- and 64-bit. To build it yourself: `sh src/build.sh`.
+
+## Scripts
+
+Once, while everything works:
+
+    python3 update_gamedata.py /path/to/server --from now
 
 Then after every game update, before the server starts:
 
-    sh update_gamedata.sh /path/to/server
+    python3 update_gamedata.py /path/to/server
 
-Already broken? Name the last build it worked on. Known builds are in the [build list](https://offsets.bhop.tools/v2/css/linux32/server/builds):
+Already broken? Name the last build it worked on, from the [build list](https://offsets.bhop.tools/v2/css/linux32/server/builds): `--from 25338297`. `--dry-run` only shows the changes.
 
-    sh update_gamedata.sh /path/to/server --from 25338297
+## What it writes
 
-`--dry-run` shows the changes without making them. For a plugin's own repository, give its gamedata folder and `--build current`.
+Old files and `changes.txt` go to `cstrike/addons/sourcemod/gamedata/changelog`. To undo an update, copy the old files back.
 
-Old files, `changes.txt` and what the script remembers are in `cstrike/addons/sourcemod/gamedata/changelog`.
-
-**Read the `LOOK AT` lines.** Only certain values are written; these are the rest. Most still work, but the API cannot know:
+Only certain values are written. **Read the `LOOK AT` lines** for the rest. Most still work, but the API cannot know:
 
 - numbers that count bytes inside a function, such as `ClanTagOffset` and `CTTeamScoreOffset` in SourceMod's own `sm-cstrike.games`. They changed in December 2026 and crash the server when wrong. Update SourceMod for those;
 - `Keys`, `Addresses` and byte patches;
 - names that only the plugin's author understands.
 
-## Metamod plugin
-
-    git clone --depth 1 -b 1.12-dev https://github.com/alliedmodders/metamod-source
-    sh metamod/build.sh metamod-source
-
-1. Copy `gamedata_updater_i486.so`, `gamedata_updater.x64.so` and `update_gamedata.sh` to `cstrike/addons/gamedata_updater/`.
-2. Add this line to `cstrike/addons/metamod/metaplugins.ini`. Do not use a `.vdf` file: plugins in `metaplugins.ini` load before SourceMod, so it reads the new files.
-
-       addons/gamedata_updater/gamedata_updater
-
-3. Run the script once by hand with `--from now`.
-
-If the new data was not published yet when the server started, it tries again at every map start and then asks for a restart.
-
-Tested on Linux with Metamod 1.12 and SourceMod 1.12, 32- and 64-bit. The Windows part of the plugin has not been built or tried.
+The plugin contains [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) (Apache 2.0), [JSON for Modern C++](https://github.com/nlohmann/json) (MIT) and Mozilla's [certificate list](https://curl.se/docs/caextract.html) (MPL 2.0).

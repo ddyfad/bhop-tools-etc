@@ -1,2 +1,2 @@
-*.so
+src/build/
 __pycache__/
